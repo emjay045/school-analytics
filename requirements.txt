@@ -1,0 +1,2 @@
+# No external dependencies for v1
+# All built-in: pathlib, json, csv, re, datetime

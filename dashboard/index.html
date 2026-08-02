@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>School Analytics</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<style>
+  *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,sans-serif;background:#0f1117;color:#e1e4e8;padding:32px;min-height:100vh}
+  h1{font-size:28px;font-weight:700;margin-bottom:4px;color:#f0f2f5}
+  .subtitle{color:#8b949e;font-size:14px;margin-bottom:32px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:32px}
+  .card{background:#1a1d26;border-radius:12px;padding:20px;border:1px solid #2d3140}
+  .card .val{font-size:32px;font-weight:700;color:#f0f2f5}
+  .card .lbl{font-size:13px;color:#8b949e;margin-top:4px}
+  .card .sub{font-size:12px;color:#484f5e;margin-top:2px}
+  .section{margin-bottom:32px}
+  .section h2{font-size:18px;font-weight:600;margin-bottom:16px;color:#f0f2f5}
+  .chart-row{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:32px}
+  @media(max-width:900px){.chart-row{grid-template-columns:1fr}}
+  .chart-box{background:#1a1d26;border-radius:12px;padding:24px;border:1px solid #2d3140}
+  .chart-box h3{font-size:14px;font-weight:500;margin-bottom:12px;color:#8b949e}
+  .chart-box canvas{max-height:280px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{text-align:left;padding:10px 12px;color:#8b949e;font-weight:500;border-bottom:1px solid #2d3140;font-size:13px}
+  td{padding:10px 12px;border-bottom:1px solid #1c1f2a}
+  .badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:500}
+  .badge-warn{background:#3d1f00;color:#ffa657}
+  .badge-ok{background:#003820;color:#56d364}
+  .empty{color:#484f5e;text-align:center;padding:24px;font-size:13px}
+  .footer{text-align:center;color:#484f5e;font-size:12px;margin-top:48px;padding-top:24px;border-top:1px solid #1c1f2a}
+</style>
+</head>
+<body>
+  <h1>School Analytics</h1>
+  <p class="subtitle">Learning diagnostic &mdash; what do you actually understand?</p>
+
+  <div class="grid">
+    <div class="card"><div class="val">0</div><div class="lbl">Notes</div></div>
+    <div class="card"><div class="val">0</div><div class="lbl">Study Materials</div></div>
+    <div class="card"><div class="val">7</div><div class="lbl">Classes</div></div>
+    <div class="card"><div class="val">0</div><div class="lbl">Concepts</div></div>
+    <div class="card"><div class="val">0</div><div class="lbl">Weak Spots</div><div class="sub">Classes with notes but no study</div></div>
+  </div>
+
+  <div class="chart-row">
+    <div class="chart-box">
+      <h3>Notes vs Study Material by Class</h3>
+      <canvas id="coverageChart"></canvas>
+    </div>
+    <div class="chart-box">
+      <h3>Concept Web — Cross-Class Connections</h3>
+      <canvas id="conceptChart"></canvas>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>Weak Spots <span class="badge badge-warn">0 need attention</span></h2>
+    <table>
+      <thead><tr><th>Class</th><th>Issue</th><th>Details</th></tr></thead>
+      <tbody>
+        <tr><td colspan="3" class="empty">No weak spots detected. Study materials exist for all classes with notes.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="section">
+    <h2>Cross-Class Concepts</h2>
+    <table>
+      <thead><tr><th>Concept</th><th>Appears In</th></tr></thead>
+      <tbody>
+        <tr><td colspan="2" class="empty">No cross-class concepts detected yet. Concepts will appear here as notes are added.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="section">
+    <h2>Grade Correlation</h2>
+    <table>
+      <thead><tr><th>Class</th><th>Latest</th><th>Score</th></tr></thead>
+      <tbody>
+        <tr><td colspan="3" class="empty">No grades tracked. Paste your IC grade table and I'll correlate it with your study data.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="footer">
+    School Analytics &mdash; data lives at W:\School Analytics\data<br>
+    The goal is diagnosis, not bookkeeping.
+  </div>
+
+<script>
+new Chart(document.getElementById('coverageChart'), {
+  type: 'bar',
+  data: {
+    labels: ["AP Psych", "AP World", "Chem", "Debate", "English", "Math", "Photography"],
+    datasets: [
+      {label: 'Notes', data: [0, 0, 0, 0, 0, 0, 0], backgroundColor: '#58a6ff', borderRadius: 4},
+      {label: 'Study', data: [0, 0, 0, 0, 0, 0, 0], backgroundColor: '#3fb950', borderRadius: 4}
+    ]
+  },
+  options: {responsive:true, maintainAspectRatio:true,
+    plugins:{legend:{labels:{color:'#8b949e',font:{size:12}}}},
+    scales: {y:{beginAtZero:true, grid:{color:'#2d3140'}, ticks:{color:'#8b949e',stepSize:1}},
+              x:{grid:{display:false}, ticks:{color:'#8b949e'}}}}
+});
+
+new Chart(document.getElementById('conceptChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ["AP Psych", "AP World", "Chem", "Debate", "English", "Math", "Photography"],
+    datasets: [{data: [0, 0, 0, 0, 0, 0, 0], backgroundColor: ['#58a6ff','#3fb950','#d2a8ff','#f0883e','#e34f4f','#79c0ff','#ff7b72']}]
+  },
+  options: {responsive:true, maintainAspectRatio:true, plugins:{legend:{position:'right',labels:{color:'#8b949e',font:{size:12}}}}}}
+});
+</script>
+</body>
+</html>
