@@ -2,7 +2,9 @@
 
 A personal learning diagnostic tool: ingests grades, assignments, calendar events, and Obsidian vault notes, then generates a local analytics dashboard.
 
-Built with zero external dependencies: `pathlib`, `json`, `re`, `datetime`, `csv`. No pip installs needed.
+Made by me for my own classes. It answers one question: am I actually learning this, or just writing it down?
+
+Built with zero external dependencies for the core: `pathlib`, `json`, `re`, `datetime`, `csv`. No pip installs needed. (Calendar auth pulls in the google client libs, but everything else is stdlib.)
 
 ## Features
 

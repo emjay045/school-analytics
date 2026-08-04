@@ -15,6 +15,9 @@ SCOPES = ["https://www.googleapis.com/auth/calendar"]
 TOKEN_PATH = Path(__file__).parent.parent / "token.json"
 SECRET_PATH = Path(__file__).parent.parent / "client_secret.json"
 
+# google calendar access. token.json and client_secret.json live outside the repo (gitignored),
+# so if you clone this it'll just tell you they're missing and quit.
+
 class CalendarReader:
     def __init__(self):
         self.service = None
@@ -31,6 +34,7 @@ class CalendarReader:
                 if not SECRET_PATH.exists():
                     print(f"Missing {SECRET_PATH}")
                     return
+                # first run has no token, so spin up a local server and do the OAuth dance
                 creds = self._auth_manual()
             if creds:
                 TOKEN_PATH.write_text(creds.to_json(), encoding="utf-8")
@@ -43,6 +47,7 @@ class CalendarReader:
         import webbrowser
         import threading
 
+        # darting a local listener on 42813. google redirects to it after you authorize.
         client_config = json.loads(SECRET_PATH.read_text(encoding="utf-8"))
         flow = Flow.from_client_config(client_config, SCOPES)
         flow.redirect_uri = "http://127.0.0.1:42813/callback"
@@ -85,6 +90,7 @@ class CalendarReader:
         return None
 
     def get_events(self, days=14):
+        # just the primary calendar, next N days, sorted how google hands them to us
         if not self.service:
             return []
         now = datetime.datetime.utcnow().isoformat() + "Z"
@@ -106,6 +112,8 @@ class CalendarReader:
         return result
 
     def get_all_events(self, days=30):
+        # everything across every calendar i have, not just primary.
+        # some calendars are read-only and throw, which is why there's a naked try/except down there.
         if not self.service:
             return []
         cals = self.service.calendarList().list().execute()

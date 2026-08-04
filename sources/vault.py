@@ -1,6 +1,10 @@
 from pathlib import Path
 import re
 
+# walks my obsidian vault and turns it into numbers that mean something.
+# folders are organized as 01 Classes / 03 Museum / 05 Tags / 06 Concepts, so this
+# only works if you keep that structure. i do. you probably won't.
+
 class VaultReader:
     def __init__(self, vault_path):
         self.vault = Path(vault_path)
@@ -33,6 +37,7 @@ class VaultReader:
                     concepts = self._extract_concepts_from_folder(notes_dir)
                     all_concepts.extend([(cls.name, c) for c in concepts])
                     for c in concepts:
+                        # any concept that shows up in two classes becomes a "cross-class" link
                         cross_class.setdefault(c, []).append(cls.name)
                     class_data[cls.name] = {
                         "notes": notes,
@@ -62,6 +67,8 @@ class VaultReader:
 
         weak_spots = []
         for cls_name, data in class_data.items():
+            # having notes but zero study material is the whole thing this project is about.
+            # that's a class i'm only writing down instead of actually learning.
             if data["note_count"] > 0 and data["study_count"] == 0:
                 weak_spots.append({
                     "class": cls_name,
@@ -82,6 +89,8 @@ class VaultReader:
         }
 
     def _extract_concepts_from_folder(self, folder):
+        # grabs concepts from a frontmatter-ish line like "concepts: [x, y, z]".
+        # regex is ugly but the notes aren't consistent enough for anything smarter.
         concepts = set()
         if not folder.exists():
             return list(concepts)

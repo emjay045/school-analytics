@@ -1,5 +1,8 @@
 from pathlib import Path
 
+# assignment ingest, basically the same markdown-table logic as grades.
+# google classroom's export is a bit looser so this one's more forgiving on column names.
+
 class AssignmentIngest:
     @staticmethod
     def parse(text, course_registry_path=None):
@@ -18,6 +21,8 @@ class AssignmentIngest:
                 for i, h in enumerate(headers):
                     if i < len(cells):
                         row[h.lower()] = cells[i]
+                # the column for the assignment name varies ("assignment" vs "title"),
+                # so just accept whichever one is there
                 if "assignment" in row or "title" in row:
                     assignments.append({
                         "class": row.get("class", ""),
