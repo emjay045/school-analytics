@@ -1,6 +1,6 @@
-# Core has zero dependencies: pathlib, json, re, datetime, csv. All stdlib.
+# Core is pure stdlib: pathlib, json, re, datetime. No pip installs needed for
+# grades, assignments, vault analysis, or the dashboard.
 #
-# The calendar command additionally needs these:
-#   pip install -r requirements.txt
+# Only the calendar command needs these:
 google-api-python-client
 google-auth-oauthlib

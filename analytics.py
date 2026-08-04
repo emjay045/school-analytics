@@ -142,9 +142,10 @@ def cmd_build():
     print("Dashboard built at dashboard/index.html")
 
 def cmd_open():
-    # build it and yeet it into the browser
+    # build it and yeet it into the browser. as_uri() gives a proper file:// url so
+    # this opens the same on windows, mac, and linux instead of a bare path.
     cmd_build()
-    webbrowser.open(str(DASHBOARD_DIR / "index.html"))
+    webbrowser.open((DASHBOARD_DIR / "index.html").as_uri())
     print("Opened in browser.")
 
 def _render_html(stats, grades, assignments):
@@ -356,6 +357,67 @@ def cmd_chat_ingest(mode="grades"):
     else:
         print(f"Unknown mode: {mode}")
 
+def cmd_doctor():
+    # install self-check. runs a bunch of existence checks and prints a checklist
+    # so a fresh setup knows what's missing instead of guessing.
+    checks = []
+
+    # 1. config source
+    if CONFIG_PATH.exists():
+        checks.append(("OK", f"config.json found ({CONFIG_PATH})"))
+    elif os.environ.get("SCHOOL_VAULT"):
+        checks.append(("OK", "no config.json, using SCHOOL_VAULT env var"))
+    elif VAULT_PATH == DEFAULT_VAULT:
+        checks.append(("WARN", "no config.json, no SCHOOL_VAULT, no --vault: using ./school_vault"))
+    else:
+        checks.append(("OK", "vault path provided (config/env/flag)"))
+
+    # 2. vault
+    if VAULT_PATH.exists():
+        checks.append(("OK", f"vault found ({VAULT_PATH})"))
+        for sub in ("01 Classes", "03 Museum", "05 Tags", "06 Concepts", "04 Meta/Analytics"):
+            if (VAULT_PATH / sub).exists():
+                checks.append(("OK", f"  vault/{sub} present"))
+            else:
+                checks.append(("WARN", f"  vault/{sub} MISSING (vault scan may be incomplete)"))
+        if not (VAULT_PATH / "04 Meta/Course Registry.md").exists():
+            checks.append(("WARN", "  vault/04 Meta/Course Registry.md MISSING (course registry)"))
+    else:
+        checks.append(("FAIL", f"vault not found ({VAULT_PATH})"))
+
+    # 3. data dir + calendar secrets
+    if DATA_PATH.exists():
+        checks.append(("OK", f"data dir present ({DATA_PATH})"))
+    else:
+        checks.append(("WARN", "data dir missing (it gets created on first run)"))
+
+    try:
+        from sources.calendar import SECRET_PATH, TOKEN_PATH, HAS_GOOGLE
+    except ImportError:
+        HAS_GOOGLE = False
+    if not HAS_GOOGLE:
+        checks.append(("WARN", "google libs not installed (run pip install -r requirements.txt for calendar)"))
+    else:
+        if not SECRET_PATH.exists():
+            checks.append(("WARN", "client_secret.json missing (calendar auth needs it; see README 'Calendar setup')"))
+        elif TOKEN_PATH.exists():
+            checks.append(("OK", "token.json present (calendar authed)"))
+        else:
+            checks.append(("OK", "client_secret.json present, token.json will be created on first calendar run"))
+
+    for status, msg in checks:
+        print(f"  [{status:<4}] {msg}")
+
+    fails = [c for c in checks if c[0] == "FAIL"]
+    warns = [c for c in checks if c[0] == "WARN"]
+    print()
+    if fails:
+        print(f"{len(fails)} blocking issue(s) to fix before the tool is usable.")
+    elif warns:
+        print(f"{len(warns)} warning(s) to review, but the core should run.")
+    else:
+        print("Everything looks good. Happy diagnosing. <3")
+
 def main():
     # nothing fancy here, just command dispatch. i'm bad at writing parsers so it's all if/elif.
     global VAULT_PATH, INGEST_NOTE, COURSE_REGISTRY
@@ -379,6 +441,7 @@ def main():
         print("    calendar-add        - Add an event: summary|YYYY-MM-DDTHH:MM|YYYY-MM-DDTHH:MM|[calendar]")
         print("    build               - Generate learning analytics dashboard")
         print("    open                - Build dashboard and open in browser")
+        print("    doctor              - Check the install: config, vault, data, calendar auth")
         print("")
         print("  Legacy (use _Ingest.md instead of piping):")
         print("    ingest grades       - Parse grade table from _Ingest.md")
@@ -388,7 +451,8 @@ def main():
         print("    --vault <path>      - Override the vault location for this run")
         _warn_vault()
         return
-    _warn_vault()
+    if args and args[0] != "doctor":
+        _warn_vault()
     cmd = args[0]
     sub = args[1] if len(args) > 1 else ""
     if cmd == "ingest":
@@ -422,6 +486,8 @@ def main():
         cmd_build()
     elif cmd == "open":
         cmd_open()
+    elif cmd == "doctor":
+        cmd_doctor()
     else:
         print(f"Unknown command: {cmd}")
 

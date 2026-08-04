@@ -76,7 +76,12 @@ class CalendarReader:
             def log_message(self, fmt, *args):
                 pass
 
-        server = HTTPServer(("127.0.0.1", 42813), Handler)
+        server = None
+        try:
+            server = HTTPServer(("127.0.0.1", 42813), Handler)
+        except OSError:
+            print("Port 42813 is already in use. Close whatever's holding it and retry.")
+            return None
         t = threading.Thread(target=server.serve_forever, daemon=True)
         t.start()
         webbrowser.open(auth_url)
@@ -93,8 +98,8 @@ class CalendarReader:
         # just the primary calendar, next N days, sorted how google hands them to us
         if not self.service:
             return []
-        now = datetime.datetime.utcnow().isoformat() + "Z"
-        end = (datetime.datetime.utcnow() + datetime.timedelta(days=days)).isoformat() + "Z"
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat() + "Z"
+        end = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=days)).isoformat() + "Z"
         events_result = self.service.events().list(
             calendarId="primary", timeMin=now, timeMax=end,
             singleEvents=True, orderBy="startTime"
@@ -118,8 +123,8 @@ class CalendarReader:
             return []
         cals = self.service.calendarList().list().execute()
         all_events = []
-        now = datetime.datetime.utcnow().isoformat() + "Z"
-        end = (datetime.datetime.utcnow() + datetime.timedelta(days=days)).isoformat() + "Z"
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat() + "Z"
+        end = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=days)).isoformat() + "Z"
         for cal_entry in cals.get("items", []):
             try:
                 events = self.service.events().list(
