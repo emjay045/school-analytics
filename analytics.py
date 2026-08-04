@@ -96,6 +96,41 @@ def cmd_sync_vault():
     (DATA_PATH / "vault_insights.json").write_text(json.dumps(stats, indent=2, default=str), encoding="utf-8")
     print(f"Vault synced: {stats['total_notes']} notes, {stats['total_study']} study materials, {len(stats['weak_spots'])} weak spots.")
 
+def _grade_summary(grades):
+    # turn the raw grade rows into per-class numbers. one row per class, averaged.
+    by_class = {}
+    for g in grades:
+        c = g.get("class", "")
+        pct = g.get("pct")
+        if not c:
+            continue
+        row = by_class.setdefault(c, {"total": 0, "count": 0, "latest": None})
+        if pct is not None:
+            row["total"] += pct
+            row["count"] += 1
+            row["latest"] = pct  # file is in ingest order, so last one seen is the latest
+    out = []
+    for c, r in by_class.items():
+        out.append({
+            "class": c,
+            "avg": round(r["total"] / r["count"], 1) if r["count"] else None,
+            "count": r["count"],
+            "latest": r["latest"],
+        })
+    return out
+
+def _grade_verdict(avg, notes, study):
+    # the whole point: does my effort match my outcome?
+    if avg is None:
+        return ("", "")
+    if avg >= 80 and study == 0:
+        return ("coasting", "ok")       # doing fine without studying. fine for now, risky later
+    if avg < 70 and study > 0:
+        return ("effort not paying off", "warn")
+    if avg < 70:
+        return ("not studying enough", "warn")
+    return ("", "")
+
 def cmd_build():
     # the whole dashboard is one big html blob. chart.js does the heavy lifting.
     vault = VaultReader(VAULT_PATH)
@@ -118,6 +153,8 @@ def _render_html(stats, grades, assignments):
     weak = stats.get("weak_spots", [])
     cross = stats.get("cross_class_concepts", [])
 
+    grade_summ = _grade_summary(grades)
+
     note_counts = [cls_data.get(c, {}).get("note_count", 0) for c in classes]
     study_counts = [cls_data.get(c, {}).get("study_count", 0) for c in classes]
     concept_counts = [len(cls_data.get(c, {}).get("concepts", [])) for c in classes]
@@ -138,9 +175,23 @@ def _render_html(stats, grades, assignments):
         cross_rows += f"<tr><td>{c['concept']}</td><td>{cls_list}</td></tr>\n"
 
     grade_rows = ""
-    for g in grades:
-        pct = f"{g['pct']:.0f}%" if g.get("pct") is not None else "-"
-        grade_rows += f"<tr><td>{g['class']}</td><td>{g['assignment']}</td><td>{pct}</td></tr>\n"
+    for g in grade_summ:
+        # merge each class's grade numbers with its study stats, then decide if effort matches outcome
+        cls_study = cls_data.get(g["class"], {})
+        notes = cls_study.get("note_count", 0)
+        study = cls_study.get("study_count", 0)
+        avg = g["avg"]
+        avg_txt = f"{avg:.0f}%" if avg is not None else "-"
+        verdict, vcls = _grade_verdict(avg, notes, study)
+        vbadge = f'<span class="badge badge-{vcls}">{verdict}</span>' if verdict else ""
+        grade_rows += (
+            f"<tr><td>{g['class']}</td>"
+            f"<td>{avg_txt}</td>"
+            f"<td>{g['count']} graded</td>"
+            f"<td>{notes}</td>"
+            f"<td>{study}</td>"
+            f"<td>{vbadge}</td></tr>\n"
+        )
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -220,11 +271,11 @@ def _render_html(stats, grades, assignments):
   </div>
 
   <div class="section">
-    <h2>Grade Correlation</h2>
+    <h2>Grade Correlation <span class="badge badge-ok">grades vs effort</span></h2>
     <table>
-      <thead><tr><th>Class</th><th>Latest</th><th>Score</th></tr></thead>
+      <thead><tr><th>Class</th><th>Avg Grade</th><th>Graded</th><th>Notes</th><th>Study</th><th>Read</th></tr></thead>
       <tbody>
-{grade_rows if grade_rows else '        <tr><td colspan="3" class="empty">No grades tracked. Paste your IC grade table and I\'ll correlate it with your study data.</td></tr>'}
+{grade_rows if grade_rows else '        <tr><td colspan="6" class="empty">No grades tracked. Paste your IC grade table and I\'ll correlate it with your study data.</td></tr>'}
       </tbody>
     </table>
   </div>
