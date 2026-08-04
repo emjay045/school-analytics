@@ -49,6 +49,18 @@ def _load_json(path):
         return json.loads(path.read_text(encoding="utf-8"))
     return []
 
+def _merge_rows(existing, new_rows, key_fields):
+    # pasting the same table twice shouldn't double your rows. merge by key fields
+    # (class + assignment), and if a newer row has a real score, it wins over the old one.
+    merged = {tuple(str(r.get(k, "")).lower() for k in key_fields): r for r in existing}
+    for r in new_rows:
+        key = tuple(str(r.get(k, "")).lower() for k in key_fields)
+        old = merged.get(key)
+        if old and old.get("pct") is not None and r.get("pct") is None:
+            continue  # new row is a dud, keep the old score
+        merged[key] = r
+    return list(merged.values())
+
 def cmd_ingest_grades():
     # grades come in as a pasted table in _Ingest.md. this chomps it and stores it.
     if not INGEST_NOTE.exists():
@@ -56,11 +68,12 @@ def cmd_ingest_grades():
         return
     text = INGEST_NOTE.read_text(encoding="utf-8")
     grades = GradeIngest.parse(text, COURSE_REGISTRY)
-    existing = _load_json(DATA_PATH / "grades.json")
-    existing.extend(grades)
-    (DATA_PATH / "grades.json").write_text(json.dumps(existing, indent=2), encoding="utf-8")
+    before = _load_json(DATA_PATH / "grades.json")
+    merged = _merge_rows(before, grades, ("class", "assignment"))
+    (DATA_PATH / "grades.json").write_text(json.dumps(merged, indent=2), encoding="utf-8")
     INGEST_NOTE.write_text("", encoding="utf-8")
-    print(f"Ingested {len(grades)} grade rows.")
+    new = len(merged) - len(before)
+    print(f"Ingested {len(grades)} grade rows ({new} new, {len(grades) - new} already known).")
 
 def cmd_ingest_assignments():
     # same thing but for google classroom assignments
@@ -69,11 +82,12 @@ def cmd_ingest_assignments():
         return
     text = INGEST_NOTE.read_text(encoding="utf-8")
     assignments = AssignmentIngest.parse(text, COURSE_REGISTRY)
-    existing = _load_json(DATA_PATH / "assignments.json")
-    existing.extend(assignments)
-    (DATA_PATH / "assignments.json").write_text(json.dumps(existing, indent=2), encoding="utf-8")
+    before = _load_json(DATA_PATH / "assignments.json")
+    merged = _merge_rows(before, assignments, ("class", "title"))
+    (DATA_PATH / "assignments.json").write_text(json.dumps(merged, indent=2), encoding="utf-8")
     INGEST_NOTE.write_text("", encoding="utf-8")
-    print(f"Ingested {len(assignments)} assignments.")
+    new = len(merged) - len(before)
+    print(f"Ingested {len(assignments)} assignments ({new} new, {len(assignments) - new} already known).")
 
 def cmd_sync_vault():
     # scan the whole vault, figure out where i actually study vs where i just take notes
@@ -280,15 +294,13 @@ def cmd_chat_ingest(mode="grades"):
         return
     if mode == "grades":
         grades = GradeIngest.parse(text, COURSE_REGISTRY)
-        existing = _load_json(DATA_PATH / "grades.json")
-        existing.extend(grades)
-        (DATA_PATH / "grades.json").write_text(json.dumps(existing, indent=2), encoding="utf-8")
+        merged = _merge_rows(_load_json(DATA_PATH / "grades.json"), grades, ("class", "assignment"))
+        (DATA_PATH / "grades.json").write_text(json.dumps(merged, indent=2), encoding="utf-8")
         print(f"Ingested {len(grades)} grade rows.")
     elif mode == "assignments":
         assignments = AssignmentIngest.parse(text, COURSE_REGISTRY)
-        existing = _load_json(DATA_PATH / "assignments.json")
-        existing.extend(assignments)
-        (DATA_PATH / "assignments.json").write_text(json.dumps(existing, indent=2), encoding="utf-8")
+        merged = _merge_rows(_load_json(DATA_PATH / "assignments.json"), assignments, ("class", "title"))
+        (DATA_PATH / "assignments.json").write_text(json.dumps(merged, indent=2), encoding="utf-8")
         print(f"Ingested {len(assignments)} assignments.")
     else:
         print(f"Unknown mode: {mode}")
