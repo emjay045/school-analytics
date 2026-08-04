@@ -15,6 +15,18 @@ class VaultReader:
         concepts_dir = self.vault / "06 Concepts"
         museum_dir = self.vault / "03 Museum"
 
+        # if the vault isn't shaped the way this expects, don't just silently return zeros.
+        # say what's missing so a fresh setup isn't a mystery.
+        missing = []
+        for d in (classes_dir, tags_dir, concepts_dir, museum_dir):
+            if not d.exists():
+                missing.append(d)
+        if missing:
+            print(f"vault {self.vault} doesn't have the folders i expect:")
+            for d in missing:
+                print(f"  - {d}  (missing)")
+            print("  create them, or your numbers will all be zero.")
+
         class_data = {}
         total_notes = 0
         total_tags = 0

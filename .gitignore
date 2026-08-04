@@ -1,5 +1,6 @@
 token.json
 client_secret.json
+config.json
 data/
 __pycache__/
 *.pyc

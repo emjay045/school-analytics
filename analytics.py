@@ -1,3 +1,4 @@
+import os
 import sys
 import json
 import webbrowser
@@ -11,14 +12,37 @@ from sources.calendar import CalendarReader
 # school analytics. made by me. tracks my classes, grades, and study habits.
 # it's not perfect but it tells me where i'm slacking, which is the point. <3
 
-VAULT_PATH = Path("I:/My Drive/Obsidian/School Vault")
+# settings live in config.json (copy config.example.json and edit it).
+# falls back to the SCHOOL_VAULT env var, then a ./school_vault folder next to this file.
+CONFIG_PATH = Path(__file__).parent / "config.json"
 DATA_PATH = Path(__file__).parent / "data"
+DASHBOARD_DIR = Path(__file__).parent / "dashboard"
+DEFAULT_VAULT = Path(__file__).parent / "school_vault"
+
+def _load_config():
+    cfg = {}
+    if CONFIG_PATH.exists():
+        try:
+            cfg = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            print("config.json looks broken. ignoring it.")
+    return cfg
+
+CONFIG = _load_config()
+VAULT_PATH = Path(os.environ.get("SCHOOL_VAULT") or CONFIG.get("vault_path") or DEFAULT_VAULT)
+TIMEZONE = CONFIG.get("timezone", "America/Denver")
 INGEST_NOTE = VAULT_PATH / "04 Meta/Analytics/_Ingest.md"
 COURSE_REGISTRY = VAULT_PATH / "04 Meta/Course Registry.md"
-DASHBOARD_DIR = Path(__file__).parent / "dashboard"
 
 DATA_PATH.mkdir(parents=True, exist_ok=True)
 DASHBOARD_DIR.mkdir(parents=True, exist_ok=True)
+
+def _warn_vault():
+    # called from main() so a fresh install doesn't fail silently.
+    if not VAULT_PATH.exists():
+        print(f"vault path not found: {VAULT_PATH}")
+        print("  set it in config.json (vault_path), export SCHOOL_VAULT, or pass --vault <path>")
+        print("  (see README 'First run').")
 
 def _load_json(path):
     if path.exists():
@@ -192,7 +216,7 @@ def _render_html(stats, grades, assignments):
   </div>
 
   <div class="footer">
-    School Analytics &mdash; data lives at W:\\School Analytics\\data<br>
+    School Analytics &mdash; data lives in the <code>data/</code> folder next to this project<br>
     The goal is diagnosis, not bookkeeping.
   </div>
 
@@ -247,14 +271,13 @@ def cmd_calendar():
             tag = "TODAY" if days_off == 0 else f"+{days_off}d" if days_off > 0 else "PAST"
             print(f"  [{tag}] {start} - {e['summary']} ({cal_name})")
 
-def cmd_chat_ingest():
+def cmd_chat_ingest(mode="grades"):
     # this one reads from stdin, so you can pipe grades straight from a chat instead of the note.
     # mode defaults to grades, pass 'assignments' if that's what you're throwing at it
     text = sys.stdin.read()
     if not text.strip():
         print("No input received.")
         return
-    mode = sys.argv[2] if len(sys.argv) > 2 else "grades"
     if mode == "grades":
         grades = GradeIngest.parse(text, COURSE_REGISTRY)
         existing = _load_json(DATA_PATH / "grades.json")
@@ -272,7 +295,19 @@ def cmd_chat_ingest():
 
 def main():
     # nothing fancy here, just command dispatch. i'm bad at writing parsers so it's all if/elif.
-    if len(sys.argv) < 2:
+    global VAULT_PATH, INGEST_NOTE, COURSE_REGISTRY
+    args = sys.argv[1:]
+    if "--vault" in args:
+        i = args.index("--vault")
+        if i + 1 < len(args):
+            VAULT_PATH = Path(args[i + 1])
+            INGEST_NOTE = VAULT_PATH / "04 Meta/Analytics/_Ingest.md"
+            COURSE_REGISTRY = VAULT_PATH / "04 Meta/Course Registry.md"
+            del args[i:i + 2]
+        else:
+            print("--vault needs a path after it")
+            return
+    if len(args) < 1:
         print("Usage: analytics.py <command>")
         print("  Commands:")
         print("    chat-ingest [mode]  - Pipe in IC grades (mode=grades) or GC assignments (mode=assignments)")
@@ -285,9 +320,14 @@ def main():
         print("  Legacy (use _Ingest.md instead of piping):")
         print("    ingest grades       - Parse grade table from _Ingest.md")
         print("    ingest assignments  - Parse assignment table from _Ingest.md")
+        print("")
+        print("  Options:")
+        print("    --vault <path>      - Override the vault location for this run")
+        _warn_vault()
         return
-    cmd = sys.argv[1]
-    sub = sys.argv[2] if len(sys.argv) > 2 else ""
+    _warn_vault()
+    cmd = args[0]
+    sub = args[1] if len(args) > 1 else ""
     if cmd == "ingest":
         if sub == "grades":
             cmd_ingest_grades()
@@ -298,7 +338,7 @@ def main():
     elif cmd == "calendar":
         cmd_calendar()
     elif cmd == "calendar-add":
-        parts = " ".join(sys.argv[2:]).split("|")
+        parts = " ".join(args[1:]).split("|")
         if len(parts) >= 3:
             cal = CalendarReader()
             eid = cal.create_event(
@@ -306,12 +346,13 @@ def main():
                 start_dt=parts[1].strip(),
                 end_dt=parts[2].strip(),
                 calendar=parts[3].strip() if len(parts) > 3 else "primary",
+                timezone=TIMEZONE,
             )
             print(f"Event created: {eid}" if eid else "Failed")
         else:
             print("Usage: analytics.py calendar-add 'Summary|2026-07-29T14:32:00|2026-07-29T15:00:00|[calendar]'")
     elif cmd == "chat-ingest":
-        cmd_chat_ingest()
+        cmd_chat_ingest(args[1] if len(args) > 1 else "grades")
     elif cmd == "sync-vault":
         cmd_sync_vault()
     elif cmd == "build":

@@ -50,5 +50,39 @@ python analytics.py ingest assignments
 
 ## Configuration
 
-- `VAULT_PATH` in `analytics.py` points at your Obsidian vault root (edit to match your setup)
-- Calendar auth stores a local `token.json` on first run (kept out of git via `.gitignore`)
+- Copy `config.example.json` to `config.json` and set `vault_path` to your Obsidian vault root. Or skip the file and use `export SCHOOL_VAULT=/path/to/vault` or `--vault <path>` per run.
+- `timezone` in `config.json` defaults to `America/Denver`; change it if you're elsewhere.
+- Calendar auth stores a local `token.json` on first run (kept out of git via `.gitignore`).
+
+## First run
+
+The core (grades, assignments, dashboard) needs only Python stdlib. The calendar command additionally needs the google client libs:
+
+```bash
+pip install -r requirements.txt
+```
+
+Then point it at your vault and check it sees your classes:
+
+```bash
+cp config.example.json config.json   # edit vault_path
+python analytics.py sync-vault
+```
+
+If the vault layout is wrong, `sync-vault` will print exactly which folders it looked for instead of silently returning zeros. Expected structure:
+
+```
+<Vault>/
+  01 Classes/<ClassName>/
+    Notes/          # .md notes
+    Study/          # .md study materials
+  03 Museum/
+  05 Tags/
+  06 Concepts/
+```
+
+Grades/assignments can be piped in without any vault setup:
+
+```bash
+echo "| class | assignment | score |" | python analytics.py chat-ingest grades
+```

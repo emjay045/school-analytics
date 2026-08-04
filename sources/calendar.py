@@ -140,14 +140,14 @@ class CalendarReader:
         all_events.sort(key=lambda x: x["start"])
         return all_events
 
-    def create_event(self, summary, start_dt, end_dt, calendar="primary", description=""):
+    def create_event(self, summary, start_dt, end_dt, calendar="primary", description="", timezone="America/Denver"):
         if not self.service:
             return None
         event = {
             "summary": summary,
             "description": description,
-            "start": {"dateTime": start_dt, "timeZone": "America/Denver"},
-            "end": {"dateTime": end_dt, "timeZone": "America/Denver"},
+            "start": {"dateTime": start_dt, "timeZone": timezone},
+            "end": {"dateTime": end_dt, "timeZone": timezone},
         }
         created = self.service.events().insert(calendarId=calendar, body=event).execute()
         return created.get("id")
