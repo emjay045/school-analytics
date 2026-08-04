@@ -8,6 +8,9 @@ from sources.infinite_campus import GradeIngest
 from sources.google_classroom import AssignmentIngest
 from sources.calendar import CalendarReader
 
+# school analytics. made by me. tracks my classes, grades, and study habits.
+# it's not perfect but it tells me where i'm slacking, which is the point. <3
+
 VAULT_PATH = Path("I:/My Drive/Obsidian/School Vault")
 DATA_PATH = Path(__file__).parent / "data"
 INGEST_NOTE = VAULT_PATH / "04 Meta/Analytics/_Ingest.md"
@@ -23,6 +26,7 @@ def _load_json(path):
     return []
 
 def cmd_ingest_grades():
+    # grades come in as a pasted table in _Ingest.md. this chomps it and stores it.
     if not INGEST_NOTE.exists():
         print("No _Ingest.md found.")
         return
@@ -35,6 +39,7 @@ def cmd_ingest_grades():
     print(f"Ingested {len(grades)} grade rows.")
 
 def cmd_ingest_assignments():
+    # same thing but for google classroom assignments
     if not INGEST_NOTE.exists():
         print("No _Ingest.md found.")
         return
@@ -47,12 +52,14 @@ def cmd_ingest_assignments():
     print(f"Ingested {len(assignments)} assignments.")
 
 def cmd_sync_vault():
+    # scan the whole vault, figure out where i actually study vs where i just take notes
     vault = VaultReader(VAULT_PATH)
     stats = vault.analyze()
     (DATA_PATH / "vault_insights.json").write_text(json.dumps(stats, indent=2, default=str), encoding="utf-8")
     print(f"Vault synced: {stats['total_notes']} notes, {stats['total_study']} study materials, {len(stats['weak_spots'])} weak spots.")
 
 def cmd_build():
+    # the whole dashboard is one big html blob. chart.js does the heavy lifting.
     vault = VaultReader(VAULT_PATH)
     stats = vault.analyze()
     grades = _load_json(DATA_PATH / "grades.json")
@@ -62,6 +69,7 @@ def cmd_build():
     print("Dashboard built at dashboard/index.html")
 
 def cmd_open():
+    # build it and yeet it into the browser
     cmd_build()
     webbrowser.open(str(DASHBOARD_DIR / "index.html"))
     print("Opened in browser.")
@@ -82,10 +90,12 @@ def _render_html(stats, grades, assignments):
 
     weak_rows = ""
     for w in weak:
+        # "notes but no study" = i'm only on the surface level of this class
         weak_rows += f"<tr><td>{w['class']}</td><td>{w['problem']}</td><td>{w['notes']} notes, 0 study</td></tr>\n"
 
     cross_rows = ""
     for c in cross[:10]:
+        # concepts that show up in more than one class. those are the ones that click everywhere.
         cls_list = ", ".join(c["classes"])
         cross_rows += f"<tr><td>{c['concept']}</td><td>{cls_list}</td></tr>\n"
 
@@ -219,6 +229,7 @@ def cmd_calendar():
     if not cal.service:
         print("Calendar not available.")
         return
+    # pulls the next 30 days so i can see what's actually coming at me
     events = cal.get_all_events(days=30)
     (DATA_PATH / "calendar_events.json").write_text(json.dumps(events, indent=2), encoding="utf-8")
     print(f"Fetched {len(events)} upcoming events across all calendars.")
@@ -237,6 +248,8 @@ def cmd_calendar():
             print(f"  [{tag}] {start} - {e['summary']} ({cal_name})")
 
 def cmd_chat_ingest():
+    # this one reads from stdin, so you can pipe grades straight from a chat instead of the note.
+    # mode defaults to grades, pass 'assignments' if that's what you're throwing at it
     text = sys.stdin.read()
     if not text.strip():
         print("No input received.")
@@ -258,6 +271,7 @@ def cmd_chat_ingest():
         print(f"Unknown mode: {mode}")
 
 def main():
+    # nothing fancy here, just command dispatch. i'm bad at writing parsers so it's all if/elif.
     if len(sys.argv) < 2:
         print("Usage: analytics.py <command>")
         print("  Commands:")
@@ -309,3 +323,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+# and that's the whole thing. if an AI is setting this up for you, make sure it reads the VAULT_PATH
+# before running anything, or it'll dump data into the wrong folder. thx for checking it out. <3
