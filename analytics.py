@@ -42,7 +42,7 @@ def _warn_vault():
     if not VAULT_PATH.exists():
         print(f"vault path not found: {VAULT_PATH}")
         print("  set it in config.json (vault_path), export SCHOOL_VAULT, or pass --vault <path>")
-        print("  (see README 'First run').")
+        print("  or run `python analytics.py setup` to scaffold it automatically (see README 'First run').")
 
 def _load_json(path):
     if path.exists():
@@ -60,6 +60,101 @@ def _merge_rows(existing, new_rows, key_fields):
             continue  # new row is a dud, keep the old score
         merged[key] = r
     return list(merged.values())
+
+VAULT_FOLDERS = ("01 Classes", "03 Museum", "05 Tags", "06 Concepts", "04 Meta/Analytics")
+
+COURSE_REGISTRY_TEMPLATE = """# Courses
+
+Fill this in with your real schedule so ingest can map grades to classes.
+
+## Period 1
+
+Class: 
+Teacher: 
+Room: 
+Email: 
+
+## Period 2
+
+Class: 
+Teacher: 
+Room: 
+Email: 
+"""
+
+INGEST_TEMPLATE = """# Analytics Data Ingest
+
+Paste grade and assignment tables here, then run:
+
+- `analytics.py ingest grades` (or `chat-ingest grades`)
+- `analytics.py ingest assignments` (or `chat-ingest assignments`)
+
+## Grades
+
+| Class | Assignment | Score | Possible | Date |
+|-------|-----------|-------|----------|------|
+| Algebra | Unit 1 Test | 42 | 50 | 25-Jul |
+
+## Assignments
+
+| Class | Assignment | Due | Status | Notes |
+|-------|-----------|-----|--------|-------|
+| Algebra | Essay 2 | 01-Aug | Not started | |
+"""
+
+def cmd_setup():
+    # takes a fresh clone from zero to running. creates config.json if it's missing,
+    # then scaffolds the vault folder structure so sync-vault and the dashboard work.
+    global VAULT_PATH, INGEST_NOTE, COURSE_REGISTRY
+    created = []
+
+    # 1. config.json: if there's no config, no env var, and no --vault flag, make one
+    # that points at a local ./school_vault folder so the tool works with zero setup.
+    # VAULT_PATH is already resolved above (config > env > --vault > default), so if
+    # the user passed --vault we keep using their path instead of the default.
+    if not CONFIG_PATH.exists() and not os.environ.get("SCHOOL_VAULT"):
+        cfg = {"vault_path": str(VAULT_PATH), "timezone": "America/Denver"}
+        CONFIG_PATH.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+        created.append(f"config.json (vault_path={VAULT_PATH})")
+
+    # 2. the vault itself
+    try:
+        VAULT_PATH.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        print(f"Could not create vault at {VAULT_PATH}: {e}")
+        print("  Is the drive mounted? Fix vault_path in config.json and retry.")
+        return
+
+    # 3. the folder skeleton the scanner expects
+    for sub in VAULT_FOLDERS:
+        d = VAULT_PATH / sub
+        if not d.exists():
+            d.mkdir(parents=True, exist_ok=True)
+            created.append(str(d.relative_to(VAULT_PATH)))
+
+    # 4. Course Registry template
+    if not COURSE_REGISTRY.exists():
+        COURSE_REGISTRY.write_text(COURSE_REGISTRY_TEMPLATE, encoding="utf-8")
+        created.append("04 Meta/Course Registry.md")
+
+    # 5. _Ingest.md template
+    if not INGEST_NOTE.exists():
+        INGEST_NOTE.write_text(INGEST_TEMPLATE, encoding="utf-8")
+        created.append("04 Meta/Analytics/_Ingest.md")
+
+    if created:
+        print("Created:")
+        for c in created:
+            print(f"  - {c}")
+    else:
+        print("Everything is already set up.")
+
+    print(f"\nVault: {VAULT_PATH}")
+    print("Next steps:")
+    print("  1. python analytics.py doctor       # sanity check")
+    print("  2. python analytics.py sync-vault   # scan notes")
+    print("  3. python analytics.py open         # dashboard")
+    print("To track a class, make a folder like 01 Classes/Algebra with Notes/ and Study/ inside.")
 
 def cmd_ingest_grades():
     # grades come in as a pasted table in _Ingest.md. this chomps it and stores it.
@@ -379,11 +474,11 @@ def cmd_doctor():
             if (VAULT_PATH / sub).exists():
                 checks.append(("OK", f"  vault/{sub} present"))
             else:
-                checks.append(("WARN", f"  vault/{sub} MISSING (vault scan may be incomplete)"))
+                checks.append(("WARN", f"  vault/{sub} MISSING (run 'python analytics.py setup')"))
         if not (VAULT_PATH / "04 Meta/Course Registry.md").exists():
-            checks.append(("WARN", "  vault/04 Meta/Course Registry.md MISSING (course registry)"))
+            checks.append(("WARN", "  vault/04 Meta/Course Registry.md MISSING (run 'python analytics.py setup')"))
     else:
-        checks.append(("FAIL", f"vault not found ({VAULT_PATH})"))
+        checks.append(("FAIL", f"vault not found ({VAULT_PATH}); run 'python analytics.py setup'"))
 
     # 3. data dir + calendar secrets
     if DATA_PATH.exists():
@@ -435,6 +530,7 @@ def main():
     if len(args) < 1:
         print("Usage: analytics.py <command>")
         print("  Commands:")
+        print("    setup               - First-run scaffold: config.json + vault folders + templates")
         print("    chat-ingest [mode]  - Pipe in IC grades (mode=grades) or GC assignments (mode=assignments)")
         print("    sync-vault          - Scan vault: notes, concepts, study gaps, cross-class links")
         print("    calendar            - Fetch upcoming events (requires auth first run)")
@@ -451,11 +547,13 @@ def main():
         print("    --vault <path>      - Override the vault location for this run")
         _warn_vault()
         return
-    if args and args[0] != "doctor":
+    if args and args[0] not in ("doctor", "setup"):
         _warn_vault()
     cmd = args[0]
     sub = args[1] if len(args) > 1 else ""
-    if cmd == "ingest":
+    if cmd == "setup":
+        cmd_setup()
+    elif cmd == "ingest":
         if sub == "grades":
             cmd_ingest_grades()
         elif sub == "assignments":

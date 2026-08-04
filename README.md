@@ -23,6 +23,7 @@ python analytics.py <command>
 
 | Command | Description |
 |---------|-------------|
+| `setup` | First-run scaffold: creates `config.json`, the vault folders, and ingest templates |
 | `chat-ingest grades` | Pipe grade data via stdin and ingest |
 | `chat-ingest assignments` | Pipe assignment data via stdin and ingest |
 | `sync-vault` | Scan vault: notes, concepts, study gaps, cross-class links |
@@ -73,17 +74,34 @@ The core (grades, assignments, dashboard) needs only Python stdlib. The calendar
 pip install -r requirements.txt
 ```
 
-Then point it at your vault and check it sees your classes:
+Then scaffold everything for zero setup:
 
 ```bash
-cp config.example.json config.json   # edit vault_path
+python analytics.py setup
+```
+
+`setup` creates `config.json` (defaulting the vault to a local `./school_vault` folder), the vault folder skeleton, a blank `Course Registry.md`, and a blank `_Ingest.md`. Nothing else to configure:
+
+```bash
 python analytics.py doctor
 python analytics.py sync-vault
+python analytics.py open
 ```
+
+To use your real Obsidian vault instead of the local default, edit `config.json` and set `vault_path` to your vault root (or `export SCHOOL_VAULT=/path/to/vault`, or pass `--vault <path>` per run):
+
+```json
+{
+  "vault_path": "C:/Users/YOU/Path/To/Your/Obsidian/Vault",
+  "timezone": "America/Denver"
+}
+```
+
+Then run `setup` again to create the folders inside your real vault.
 
 `doctor` prints a checklist of what's present and what's missing, so a broken setup fails loudly instead of silently.
 
-The vault must use this exact folder layout:
+The vault must use this exact folder layout (setup creates it for you):
 
 ```
 <Vault>/
