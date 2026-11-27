@@ -8,8 +8,8 @@ Made for my own classes. It answers one question: am I actually learning this, o
 
 ## Features
 
-- **Grade ingestion** from Infinite Campus, either from an `_Ingest.md` note or piped via stdin
-- **Assignment ingestion** from Google Classroom
+- **Grade ingestion** from Infinite Campus or other classroom manager, either from an `_Ingest.md` note or piped via stdin
+- **Assignment ingestion** from Google Classroom, or other classroom manager
 - **Calendar fetch/add** via Google Calendar
 - **Vault analysis** over an Obsidian school vault: note counts, study materials, concept coverage, weak spots (classes with notes but no study), and cross-class concepts
 - **Dashboard generation** as a single self-contained HTML file with Chart.js visualizations
